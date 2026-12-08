@@ -1,0 +1,5 @@
+name: Transform names before lookup
+module: src/tplfind/loaders.py
+base: db3a548
+steps:
+  - run: python check.py path-transform

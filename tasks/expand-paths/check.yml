@@ -1,0 +1,5 @@
+name: Expand `~` and environment variables in search paths
+module: src/tplfind/loaders.py
+base: db3a548
+steps:
+  - run: python check.py expand-paths

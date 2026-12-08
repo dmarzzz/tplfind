@@ -1,0 +1,5 @@
+name: Remember where a template was found
+module: src/tplfind/loaders.py
+base: db3a548
+steps:
+  - run: python check.py path-cache
