@@ -3,6 +3,7 @@
 A loader maps a template name such as ``"mail/welcome.txt"`` to its source
 text. Names always use ``/`` as the separator, whatever the operating system.
 """
+import fnmatch
 import os
 import re
 
@@ -77,6 +78,11 @@ def normalize_template_name(name):
     return "/".join(segments)
 
 
+def _expand(path):
+    """Expand environment variables, then a leading ``~``. Unset vars stay."""
+    return os.path.expanduser(os.path.expandvars(path))
+
+
 class BaseLoader:
     """Interface every loader implements."""
 
@@ -135,12 +141,12 @@ class FileSystemLoader(BaseLoader):
                  fallback_searchpath=None, path_transform=None):
         if isinstance(searchpath, (str, os.PathLike)):
             searchpath = [searchpath]
-        self.searchpath = _priority_sorted(searchpath)
+        self.searchpath = [_expand(path) for path in _priority_sorted(searchpath)]
         if fallback_searchpath is None:
             fallback_searchpath = []
         elif isinstance(fallback_searchpath, (str, os.PathLike)):
             fallback_searchpath = [fallback_searchpath]
-        self.fallback_searchpath = _priority_sorted(fallback_searchpath)
+        self.fallback_searchpath = [_expand(path) for path in _priority_sorted(fallback_searchpath)]
         self.encoding = encoding
         self.followlinks = followlinks
         self.path_cache = {}
