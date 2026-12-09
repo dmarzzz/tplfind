@@ -143,16 +143,28 @@ class FileSystemLoader(BaseLoader):
         self.fallback_searchpath = _priority_sorted(fallback_searchpath)
         self.encoding = encoding
         self.followlinks = followlinks
+        self.path_cache = {}
+
+    def clear_cache(self):
+        """Forget every remembered location."""
+        self.path_cache.clear()
 
     def get_source(self, template):
         validate_template_name(template)
-        segments = normalize_template_name(template).split("/")
-        for root in self.searchpath + self.fallback_searchpath:
-            filename = os.path.join(root, *segments)
-            if os.path.isfile(filename):
-                break
-        else:
-            raise TemplateNotFound(template)
+        filename = self.path_cache.get(template)
+        if filename is not None and not os.path.isfile(filename):
+            del self.path_cache[template]
+            filename = None
+        if filename is None:
+            segments = normalize_template_name(template).split("/")
+            for root in self.searchpath + self.fallback_searchpath:
+                candidate = os.path.join(root, *segments)
+                if os.path.isfile(candidate):
+                    filename = candidate
+                    break
+            else:
+                raise TemplateNotFound(template)
+            self.path_cache[template] = filename
 
         with open(filename, encoding=self.encoding) as handle:
             source = handle.read()
