@@ -98,6 +98,29 @@ class BaseLoader:
         return self.get_source(template)[0]
 
 
+def _priority_sorted(entries):
+    """Normalize search path entries to plain paths, honouring ``(path, priority)``
+    pairs: higher priority first, ties kept in the order given."""
+    ordered, paths = [], []
+    for index, entry in enumerate(entries):
+        if isinstance(entry, os.PathLike) or isinstance(entry, str):
+            path, priority = entry, 0
+        else:
+            try:
+                path, priority = entry
+            except (TypeError, ValueError):
+                raise TypeError(
+                    f"search path entry {index} must be a path or a (path, priority) pair"
+                ) from None
+            if isinstance(priority, bool) or not isinstance(priority, int):
+                raise TypeError(
+                    f"priority of search path entry {index} must be an int, not {priority!r}"
+                )
+        ordered.append((-priority, index, os.fspath(path)))
+    ordered.sort()
+    return [path for _, _, path in ordered]
+
+
 class FileSystemLoader(BaseLoader):
     """Load templates from one or more directories.
 
@@ -112,12 +135,12 @@ class FileSystemLoader(BaseLoader):
                  fallback_searchpath=None):
         if isinstance(searchpath, (str, os.PathLike)):
             searchpath = [searchpath]
-        self.searchpath = [os.fspath(path) for path in searchpath]
+        self.searchpath = _priority_sorted(searchpath)
         if fallback_searchpath is None:
             fallback_searchpath = []
         elif isinstance(fallback_searchpath, (str, os.PathLike)):
             fallback_searchpath = [fallback_searchpath]
-        self.fallback_searchpath = [os.fspath(path) for path in fallback_searchpath]
+        self.fallback_searchpath = _priority_sorted(fallback_searchpath)
         self.encoding = encoding
         self.followlinks = followlinks
 
