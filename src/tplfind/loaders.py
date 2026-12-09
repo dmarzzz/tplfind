@@ -4,6 +4,7 @@ A loader maps a template name such as ``"mail/welcome.txt"`` to its source
 text. Names always use ``/`` as the separator, whatever the operating system.
 """
 import os
+import re
 
 
 class TemplateNotFound(LookupError):
@@ -14,12 +15,35 @@ class TemplateNotFound(LookupError):
         self.name = name
 
 
+_DRIVE_RE = re.compile(r"^[A-Za-z]:")
+
+
+def validate_template_name(name):
+    """Return ``None`` when ``name`` is a name a loader may be asked for.
+
+    Raises :class:`TemplateNotFound` for anything that should never reach the
+    file system: a non-``str``, an empty name, a name starting with ``/`` or
+    ``\\``, a Windows drive prefix or a control character.
+    """
+    if not isinstance(name, str) or not name:
+        raise TemplateNotFound(name)
+    if name[0] in "/\\":
+        raise TemplateNotFound(name)
+    if _DRIVE_RE.match(name):
+        raise TemplateNotFound(name)
+    for char in name:
+        if ord(char) < 32 or ord(char) == 127:
+            raise TemplateNotFound(name)
+    return None
+
+
 def split_template_path(template):
     """Split a template name into path segments that are safe to join onto
     a search path. Empty segments and ``.`` are dropped. A segment that could
     leave the search path (``..``, or one containing an OS separator) raises
     :class:`TemplateNotFound`.
     """
+    validate_template_name(template)
     segments = []
     for segment in template.split("/"):
         if segment in ("", "."):
@@ -98,6 +122,7 @@ class FileSystemLoader(BaseLoader):
         self.followlinks = followlinks
 
     def get_source(self, template):
+        validate_template_name(template)
         segments = normalize_template_name(template).split("/")
         for root in self.searchpath + self.fallback_searchpath:
             filename = os.path.join(root, *segments)
@@ -135,6 +160,7 @@ class DictLoader(BaseLoader):
         self.mapping = mapping
 
     def get_source(self, template):
+        validate_template_name(template)
         if template not in self.mapping:
             raise TemplateNotFound(template)
         source = self.mapping[template]

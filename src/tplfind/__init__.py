@@ -9,6 +9,7 @@ from .loaders import (
     TemplateNotFound,
     normalize_template_name,
     split_template_path,
+    validate_template_name,
 )
 
 __version__ = "0.1.0"
@@ -22,6 +23,7 @@ __all__ = [
     "normalize_template_name",
     "render",
     "split_template_path",
+    "validate_template_name",
 ]
 
 
