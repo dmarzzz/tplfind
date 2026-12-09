@@ -86,6 +86,34 @@ def _expand(path):
 class BaseLoader:
     """Interface every loader implements."""
 
+    def add_filter(self, rule):
+        """Register a rule hiding matching names from ``list_templates``."""
+        if not isinstance(rule, (str, re.Pattern)) and not callable(rule):
+            raise TypeError("rule must be a str, a compiled regex or a callable")
+        filters = getattr(self, "_filters", None)
+        if filters is None:
+            filters = self._filters = []
+        filters.append(rule)
+
+    def clear_filters(self):
+        """Remove every listing filter."""
+        self._filters = []
+
+    def _is_hidden(self, name):
+        for rule in getattr(self, "_filters", ()):
+            if isinstance(rule, str):
+                if fnmatch.fnmatchcase(name, rule):
+                    return True
+            elif isinstance(rule, re.Pattern):
+                if rule.search(name):
+                    return True
+            elif rule(name):
+                return True
+        return False
+
+    def _filter(self, names):
+        return [name for name in names if not self._is_hidden(name)]
+
     def get_source(self, template):
         """Return ``(source, filename, uptodate)`` for ``template``.
 
@@ -193,7 +221,7 @@ class FileSystemLoader(BaseLoader):
                 for filename in filenames:
                     relative = os.path.relpath(os.path.join(dirpath, filename), root)
                     found.add(relative.replace(os.sep, "/"))
-        return sorted(found)
+        return self._filter(sorted(found))
 
 
 class DictLoader(BaseLoader):
@@ -212,7 +240,7 @@ class DictLoader(BaseLoader):
         return source, None, lambda: source == self.mapping.get(name)
 
     def list_templates(self):
-        return sorted(self.mapping)
+        return self._filter(sorted(self.mapping))
 
 
 class ChoiceLoader(BaseLoader):
@@ -235,4 +263,4 @@ class ChoiceLoader(BaseLoader):
         found = set()
         for loader in self.loaders:
             found.update(loader.list_templates())
-        return sorted(found)
+        return self._filter(sorted(found))
